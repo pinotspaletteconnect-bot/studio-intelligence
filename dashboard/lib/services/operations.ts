@@ -323,6 +323,14 @@ async function getPagedProductRows(
   return (result.data ?? []) as ProductRow[]
 }
 
+// The full Product Sales export includes sales entered with and without a class.
+// Use the non-class export only for studio dates without full product detail.
+function selectProductRows(fullRows: ProductRow[], nonClassRows: ProductRow[]): ProductRow[] {
+  const studioDate = (row: ProductRow) => `${row.studio_id}:${row.report_date}`
+  const fullStudioDates = new Set(fullRows.map(studioDate))
+  return [...fullRows, ...nonClassRows.filter((row) => !fullStudioDates.has(studioDate(row)))]
+}
+
 export async function getOperationsDashboard(
   studioId?: string,
   startDate?: string,
@@ -423,16 +431,7 @@ export async function getOperationsDashboard(
     dailyRowsByStudioDate.set(`${row.studio_id}:${row.report_date}`, row)
   }
   const dailyRows = [...dailyRowsByStudioDate.values()]
-  const currentProductStudioDates = new Set(
-    currentProductRows.map((row) => `${row.studio_id}:${row.report_date}`)
-  )
-  const allProductRows = [
-    ...historicalProductRows.filter(
-      (row) =>
-        !currentProductStudioDates.has(`${row.studio_id}:${row.report_date}`)
-    ),
-    ...currentProductRows,
-  ]
+  const allProductRows = selectProductRows(historicalProductRows, currentProductRows)
   const productRows = allProductRows.filter(
     (row) => {
       const productLabel = [
@@ -1237,15 +1236,7 @@ async function getProductGroupSalesDetail(
   ])
   if (studiosResult.error) throw studiosResult.error
 
-  const currentStudioDates = new Set(
-    currentRows.map((row) => `${row.studio_id}:${row.report_date}`)
-  )
-  const rows = [
-    ...historicalRows.filter(
-      (row) => !currentStudioDates.has(`${row.studio_id}:${row.report_date}`)
-    ),
-    ...currentRows,
-  ].filter(
+  const rows = selectProductRows(historicalRows, currentRows).filter(
     (row) => {
       const label = [row.subcategory, row.item_name]
         .filter(Boolean)
