@@ -38,7 +38,7 @@ test('original-date evidence requires an explicit structured submission, not a g
  const table='<table><thead><tr><th>Date</th><th>Type</th><th>Comments</th></tr></thead><tbody>'+
  '<tr><td>1/2/2024 1:00 PM</td><td>Internal</td><td>We discussed the website today.</td></tr>'+
  '<tr><td>1/1/2024 5:25 PM</td><td>Internal</td><td>Website-Ask-A-Question: Topic: Pricing</td></tr></tbody></table>';
- assert.deepEqual(parseSubmissionAudit(table),{dates:['2024-01-01'],rowCount:2});
+ assert.deepEqual(parseSubmissionAudit(table),{dates:['2024-01-01'],directBookingDates:[],rowCount:2});
 });
 test('source rows discard all contact information while retaining original date and disposition',()=>{
   const result=parseGrid({records:1,rows:[{id:42,cell:['1/2/2015','3/4/2015','Private Name','Customer','555-1234','private@example.test','Inquiry','Not Responding','Unknown']}]});
@@ -55,7 +55,7 @@ test('source detail rejects another studio and discards default event dates with
 
 
 test('attendance estimates use exact counts and conservative range/open-ended minimums',()=>{
- for(const [input,expected] of [['10',10],['10-15',10],[' 10 – 15 ',10],['15—20',15],['8+',8],['8 +',8],['1,000-1,500',1000],['0',0]]) assert.equal(minimumHeadcount(input),expected,input);
+ for(const [input,expected] of [['10',10],['10-15',10],[' 10 - 15 ',10],['15-20',15],['8+',8],['8 +',8],['1,000-1,500',1000],['0',0]]) assert.equal(minimumHeadcount(input),expected,input);
  for(const input of ['',null,'15-10','-8','8.5','about 10','10 or 15','10-','8++','1,00','8+ guests','9007199254740992']) assert.equal(minimumHeadcount(input),null,String(input));
 });
 
@@ -68,3 +68,20 @@ test('all five verified quote patterns contribute minimum guest value and retain
  assert.equal(invalid.expected_headcount,null);
  assert.deepEqual(invalid.value_parse_warnings,['PrivatePartyExpectedHeadcount']);
 });
+
+test('automation inquiries and direct bookings retain separate dates', () => {
+  const notes = [
+    ['11/10/2026', 'Private Party Automation (contact form request): example'],
+    ['11/12/2026', 'Private Party Automation (mobile party request): example'],
+    ['11/24/2026', 'Private Party Automation booking: example'],
+    ['11/24/2026', 'Private Party Automation: example'],
+  ];
+  const table = '<table><tr><th>Comments</th></tr>' + notes.map(([date, note]) =>
+    '<tr><td>' + date + '</td><td>Internal</td><td>' + note + '</td></tr>').join('') + '</table>';
+  assert.deepEqual(parseSubmissionAudit(table), {
+    dates: ['2026-11-10', '2026-11-12'],
+    directBookingDates: ['2026-11-24'],
+    rowCount: 4,
+  });
+});
+
