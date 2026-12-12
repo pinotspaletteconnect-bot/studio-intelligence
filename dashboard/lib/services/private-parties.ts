@@ -66,12 +66,17 @@ function summarize(rows: PartySalesRow[]) {
 
 export type PrivatePartyLead = {
   studio_id: number; source_lead_id: number; received_date: string
+  source_class_id?: string | null; received_date_basis?: string | null
   source_stage: string; source_disposition?: string | null; stage: string; converted: boolean; estimated_value: number | string | null
 }
 
 export function summarizePartyLeads(rows: PrivatePartyLead[]) {
-  const qualified = rows.filter(row => row.source_disposition?.trim().toLowerCase() !== "inactive")
-  const excludedInactive = rows.length - qualified.length
+  const inquiries = rows.filter(row => row.received_date_basis !== "direct_online_booking_audit")
+  const directOnlineBookings = new Set(rows
+    .filter(row => row.received_date_basis === "direct_online_booking_audit" && (row.converted || row.source_class_id))
+    .map(row => row.studio_id + ":" + (row.source_class_id ?? "lead-" + row.source_lead_id))).size
+  const qualified = inquiries.filter(row => row.source_disposition?.trim().toLowerCase() !== "inactive")
+  const excludedInactive = inquiries.length - qualified.length
   const converted=qualified.filter(row=>row.converted)
   const valued=converted.filter(row=>row.estimated_value!==null)
   const lost = qualified.filter(row => row.stage === "lost")
@@ -84,7 +89,7 @@ export function summarizePartyLeads(rows: PrivatePartyLead[]) {
   const lossReasons = [...reasonCounts].map(([reason, count]) => ({ reason, count, shareOfLost: count / lost.length * 100 }))
     .sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason))
   const stages=Object.fromEntries(['new','deposit_requested','booked','completed','lost','unknown'].map(stage=>[stage,qualified.filter(row=>row.stage===stage).length]))
-  return { received:rows.length, qualifiedReceived:qualified.length, excludedInactive, converted:converted.length, conversionRate:qualified.length?converted.length/qualified.length*100:null,
+  return { received:inquiries.length, directOnlineBookings, qualifiedReceived:qualified.length, excludedInactive, converted:converted.length, conversionRate:qualified.length?converted.length/qualified.length*100:null,
     stages, lossReasons, estimatedBookedValue:valued.reduce((sum,row)=>sum+numberValue(row.estimated_value),0),
     valuedBookings:valued.length, unvaluedBookings:converted.length-valued.length }
 }
@@ -109,7 +114,7 @@ async function getPrivatePartyPeriod(studioId: string, start: string, end: strin
       .order("report_date").order("studio_id").order("source_class_type")),
     fetchAllRows(client.from("studios").select("id,studio_name,timezone").in("id", selectedIds).order("id")),
     fetchAllRows(client.from("pts_private_party_leads_reporting")
-      .select("studio_id,source_lead_id,received_date,source_stage,source_disposition,stage,converted,estimated_value")
+      .select("studio_id,source_lead_id,received_date,received_date_basis,source_class_id,source_stage,source_disposition,stage,converted,estimated_value")
       .in("studio_id", selectedIds).gte("received_date",periodStart).lte("received_date",periodEnd).order("studio_id").order("source_lead_id")),
     fetchAllRows(client.from("pts_private_party_history_coverage")
       .select("studio_id,source_count,loaded_count,source_first_date,source_last_date,completed_at,transition_history_available,history_from,unknown_date_count")
@@ -199,3 +204,4 @@ export async function getPrivateParties(studioId: string, start: string, end: st
 }
 
 export type PrivatePartiesData = Awaited<ReturnType<typeof getPrivateParties>>
+
