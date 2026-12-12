@@ -90,6 +90,26 @@ function parseSubmissionAudit(html) {
   return { dates, directBookingDates, rowCount: rows.length };
 }
 
+function parseDirectDepositOrder(html, classId) {
+  const order = plain(html);
+  const links = [...html.matchAll(/<a\b([^>]*)>/gi)].map(match => attributes(match[1]).href);
+  if (!links.includes('/Class/Edit/' + classId)) return null;
+  if (!/\bStatus\s+Paid\b/i.test(order) || !/\bSystem\s+PinotsPalette\.com\b/i.test(order)) return null;
+  if (!/\bPrivate Party Automation deposit\s*\[Code\s+[A-Z0-9-]+\]/i.test(order)) return null;
+  if (!/\bPurchase Deposit\b/i.test(order)) return null;
+  const date = order.match(/\bOrder Date\s*:\s*(\d{1,2}\/\d{1,2}\/)(\d{2}|\d{4})(?=\s|$)/i);
+  return date ? sourceDate(date[1] + (date[2].length === 2 ? '20' : '') + date[2]) : null;
+}
+
+async function readDirectDepositDate(session, modal, classId) {
+  if (!classId) return null;
+  const depositLink = [...modal.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)]
+    .find(match => /^Go To Deposit$/i.test(plain(match[2])));
+  const path = depositLink && attributes(depositLink[1]).href;
+  if (!/^\/Order\/View\/\d+$/.test(path ?? '')) return null;
+  return parseDirectDepositOrder(await (await session.request(path)).text(), classId);
+}
+
 async function readSubmissionEvidence(session, leadId, locationId, modal) {
   const initial = parseSubmissionAudit(modal);
   if (initial.rowCount < 10) return initial;
@@ -182,7 +202,9 @@ async function collectPrivatePartyStudio({ credentials, target, onList, onLead, 
         const audit = needsAudit ? await readSubmissionEvidence(session, source.source_lead_id, location.value, modal)
           : null;
         const inquiryDate = audit?.dates[0];
-        const directDate = audit?.directBookingDates[0];
+        const depositDate = needsAudit && location.label === 'St. Matthews' && !audit?.dates.length && !audit?.directBookingDates.length
+          ? await readDirectDepositDate(session, modal, details.source_class_id) : null;
+        const directDate = audit?.directBookingDates[0] ?? (depositDate && depositDate >= '2026-11-10' ? depositDate : null);
         const direct = directDate && (!inquiryDate || directDate < inquiryDate);
         const verifiedInquiry = inquiryDate && (!knownDate || inquiryDate <= knownDate);
         const received = direct ? directDate : verifiedInquiry ? inquiryDate : knownDate ?? null;
@@ -200,5 +222,5 @@ async function collectPrivatePartyStudio({ credentials, target, onList, onLead, 
   if (knownLeads.some(row => !rows.some(result => result.source_lead_id === Number(row.source_lead_id)))) throw Error('Known lead coverage incomplete');
   return {target,sourceCount:rows.length,enumeratedCount:list.length,plannerCount:plannerIds.size,unknownDateCount:rows.filter(row=>!row.received_date).length,historyFrom:fromDate,slices,rows};
 }
-module.exports={minimumHeadcount,attributes,sourceDate,numeric,parseOptions,parseGrid,parseModal,parseSubmissionAudit,collectPrivatePartyStudio};
+module.exports={minimumHeadcount,attributes,sourceDate,numeric,parseOptions,parseGrid,parseModal,parseSubmissionAudit,parseDirectDepositOrder,collectPrivatePartyStudio};
 

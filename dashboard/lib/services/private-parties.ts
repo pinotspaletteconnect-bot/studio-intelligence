@@ -103,7 +103,7 @@ async function getPrivatePartyPeriod(studioId: string, start: string, end: strin
   const salesEnd = salesCutoff ?? (periodEnd < completedThrough ? periodEnd : completedThrough)
   const scope = <T>(query: T): T =>
     (query as T & { in: (field: string, values: number[]) => T }).in("studio_id", selectedIds)
-  const [current, historical, studiosResult, leadResult, coverageResult, pipelineResult] = await Promise.all([
+  const [current, historical, studiosResult, leadResult, coverageResult, pipelineResult, bookingResult] = await Promise.all([
     fetchAllRows(scope(client.from("pts_class_sales_reporting")
       .select("id,studio_id,event_date,painting,class_time,capacity,seats_sold,class_sales,fee_sales")
       .eq("reporting_class_type", "Private Party").gte("event_date", periodStart).lte("event_date", salesEnd))
@@ -120,11 +120,14 @@ async function getPrivatePartyPeriod(studioId: string, start: string, end: strin
       .select("studio_id,source_count,loaded_count,source_first_date,source_last_date,completed_at,transition_history_available,history_from,unknown_date_count")
       .in("studio_id", selectedIds).order("studio_id")),
     fetchAllRows(client.from("pts_private_party_leads_reporting")
-      .select("studio_id,source_lead_id,stage,estimated_value")
+      .select("studio_id,source_lead_id,source_class_id,event_date,stage,estimated_value")
       .in("studio_id", selectedIds).in("stage", ["new", "deposit_requested", "booked"])
       .order("studio_id").order("source_lead_id")),
+    fetchAllRows(client.from("pts_private_party_leads_reporting")
+      .select("studio_id,source_lead_id,source_class_id,event_date,stage,first_booked_date,received_date,received_date_basis,converted")
+      .in("studio_id", selectedIds).order("studio_id").order("source_lead_id")),
   ])
-  for (const result of [current, historical, studiosResult]) if (result.error) throw result.error
+  for (const result of [current, historical, studiosResult, bookingResult]) if (result.error) throw result.error
   for(const result of [leadResult,coverageResult,pipelineResult])if(result.error)throw result.error
   const leadRows=(leadResult.data??[]) as PrivatePartyLead[]
   const coverage=coverageResult.data??[]
@@ -143,11 +146,28 @@ async function getPrivatePartyPeriod(studioId: string, start: string, end: strin
     const month = row.date.slice(0, 7)
     monthly.set(month, [...(monthly.get(month) ?? []), row])
   }
+  const partyKey = (row: { studio_id: number; source_class_id?: string | null; source_lead_id: number }) =>
+    row.studio_id + ":" + (row.source_class_id ?? "lead-" + row.source_lead_id)
+  const bookings = bookingResult.data ?? []
+  const confirmedInPeriod = bookings.filter(row => {
+    const direct = row.received_date_basis === "direct_online_booking_audit"
+    if (!row.converted && !(direct && row.source_class_id)) return false
+    const date = direct ? row.received_date : row.first_booked_date
+    return date && date >= periodStart && date <= periodEnd
+  })
+  const activities = allStudiosCovered ? {
+    held: new Set(bookings.filter(row => row.stage === "completed" && row.event_date &&
+      row.event_date >= periodStart && row.event_date <= salesEnd).map(partyKey)).size,
+    bookings: new Set(confirmedInPeriod.map(partyKey)).size,
+  } : null
   const pipelineRows = pipelineResult.data ?? []
+  const today = businessDate()
   const pipeline = (values: typeof pipelineRows) => ({
     new: values.filter(row => row.stage === "new").length,
     deposit_requested: values.filter(row => row.stage === "deposit_requested").length,
-    booked: values.filter(row => row.stage === "booked").length,
+    booked: new Set(values.filter(row => row.stage === "booked" && row.event_date && row.event_date > today)
+      .map(partyKey)).size,
+    undatedOrPast: values.filter(row => row.stage === "booked" && (!row.event_date || row.event_date <= today)).length,
   })
   const pipelineCovered = (studiosResult.data ?? []).length > 0 &&
     (studiosResult.data ?? []).every(studio => coveredIds.has(Number(studio.id)))
@@ -155,6 +175,7 @@ async function getPrivatePartyPeriod(studioId: string, start: string, end: strin
     pipeline: { summary: pipelineCovered ? pipeline(pipelineRows) : null,
       studios: (studiosResult.data ?? []).map(studio => ({ id: Number(studio.id), name: String(studio.studio_name),
         counts: coveredIds.has(Number(studio.id)) ? pipeline(pipelineRows.filter(row => row.studio_id === studio.id)) : null })) },
+    activities,
     period: { startDate: periodStart, endDate: periodEnd, salesThrough: salesEnd },
     leads: { status: allStudiosCovered?"complete" as const:coverage.length?"partial" as const:"pending" as const,
       summary:allStudiosCovered?leadSummary:null, coverage,
@@ -189,7 +210,7 @@ export async function getPrivateParties(studioId: string, start: string, end: st
       allowedStudioIds, previousYearDate(current.period.salesThrough, years))
     const currentLeads = current.leads.summary
     const previousLeads = previous.leads.summary
-    return { yearsAgo: years, period: previous.period, leads: previousLeads, sales: previous.sales,
+    return { yearsAgo: years, period: previous.period, leads: previousLeads, sales: previous.sales, activities: previous.activities,
       changes: {
         leads: partyMetricChange(currentLeads?.qualifiedReceived ?? null, previousLeads?.qualifiedReceived ?? null),
         parties: partyMetricChange(current.sales.hasSales ? current.sales.events : null, previous.sales.hasSales ? previous.sales.events : null),

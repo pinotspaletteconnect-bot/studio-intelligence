@@ -85,3 +85,15 @@ test('automation inquiries and direct bookings retain separate dates', () => {
   });
 });
 
+test('linked paid website automation deposits prove booking date without a lead note', () => {
+  const {parseDirectDepositOrder} = require('./privateParties.cjs');
+  const order = '<div>Order Date: <span>12/1/26 2:32 PM</span></div>' +
+    '<textarea>Private Party Automation deposit [Code LOU-ABC123]</textarea>' +
+    '<div>Status Paid</div><div>System PinotsPalette.com</div>' +
+    '<span>Purchase Deposit</span><a href="/Class/Edit/123">Matched Class</a>';
+  assert.equal(parseDirectDepositOrder(order, '123'), '2026-12-01');
+  assert.equal(parseDirectDepositOrder(order, '124'), null);
+  assert.equal(parseDirectDepositOrder(order.replace('Status Paid', 'Status Refunded'), '123'), null);
+  assert.equal(parseDirectDepositOrder(order.replace('System PinotsPalette.com', 'System Studio POS'), '123'), null);
+});
+

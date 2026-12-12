@@ -21,14 +21,14 @@ describe("private-party history", () => {
         { studio_id: 1, source_lead_id: 1, received_date: "2024-01-01", stage: "new" },
         { studio_id: 1, source_lead_id: 2, received_date: null, stage: "new" },
         { studio_id: 1, source_lead_id: 3, received_date: "2025-01-01", stage: "deposit_requested" },
-        { studio_id: 1, source_lead_id: 4, received_date: null, stage: "booked" },
+        { studio_id: 1, source_lead_id: 4, received_date: null, stage: "booked", event_date: "2026-11-01" },
         { studio_id: 1, source_lead_id: 5, received_date: "2026-10-01", stage: "lost" },
         { studio_id: 2, source_lead_id: 6, received_date: null, stage: "new" },
       ],
     }, [1])
     const october = await getPrivateParties("all", "2026-10-01", "2026-10-26", state.ids)
     const history = await getPrivateParties("all", "2024-01-01", "2026-10-26", state.ids)
-    expect(october.pipeline.summary).toEqual({ new: 2, deposit_requested: 1, booked: 1 })
+    expect(october.pipeline.summary).toEqual({ new: 2, deposit_requested: 1, booked: 1, undatedOrPast: 0 })
     expect(history.pipeline.summary).toEqual(october.pipeline.summary)
     expect(october.leads.summary!.received).toBe(1)
     expect(history.leads.summary!.received).toBe(3)
@@ -216,5 +216,24 @@ it("counts a completed direct booking once and keeps it outside lead conversion"
   }
   expect(summarizePartyLeads([inquiry, direct, { ...direct, source_lead_id: 3 }]))
     .toMatchObject({ received: 1, qualifiedReceived: 1, converted: 1, directOnlineBookings: 1 })
+})
+
+it("distinguishes completed events, future confirmed parties, and date-verified bookings", async () => {
+  const date = "2026-10-20"
+  const common = { studio_id: 1, converted: true, received_date: "2026-10-19" }
+  useWarehouse({
+    pts_private_party_history_coverage: [{ studio_id: 1, history_from: "2024-01-01" }],
+    pts_private_party_leads_reporting: [
+      { ...common, source_lead_id: 1, stage: "completed", event_date: date, first_booked_date: date },
+      { ...common, source_lead_id: 2, stage: "booked", event_date: "2026-11-01",
+        received_date: date, received_date_basis: "direct_online_booking_audit" },
+      { ...common, source_lead_id: 3, stage: "booked", event_date: date },
+      { ...common, source_lead_id: 4, stage: "booked", event_date: null },
+    ],
+  }, [1])
+  const result = await getPrivateParties("all", "2026-10-01", "2026-10-25", [1])
+  expect(result.activities).toEqual({ held: 1, bookings: 2 })
+  expect(result.pipeline.summary).toMatchObject({ booked: 1, undatedOrPast: 2 })
+  expect(result.leads.summary?.directOnlineBookings).toBe(1)
 })
 
