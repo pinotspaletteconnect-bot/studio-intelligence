@@ -81,19 +81,27 @@ function parseSubmissionAudit(html) {
   const tables=[...html.matchAll(/<table\b[^>]*>[\s\S]*?<\/table>/gi)].map(m=>m[0]);
   const table=tables.find(t=>/<th\b[^>]*>\s*Comments\s*<\/th>/i.test(t));
   const rows=[...(table??'').matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(m=>[...m[1].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/gi)].map(c=>plain(c[1]))).filter(c=>c.length===3);
-  const dates=rows.filter(c=>c[1]==='Internal'&&/(?:^Website-Ask-A-Question:|\bDate Request Referral Page:)/i.test(c[2])).map(c=>sourceDate(c[0])).filter(Boolean).sort();
-  return {dates,rowCount:rows.length};
+  const inquiryNote = /(?:^Website-Ask-A-Question:|\bDate Request Referral Page:|^Private Party Automation \((?:contact form|mobile party) request\):)/i;
+  const directBookingNote = /^Private Party Automation booking:/i;
+  const dates = rows.filter(row => row[1] === 'Internal' && inquiryNote.test(row[2]))
+    .map(row => sourceDate(row[0])).filter(Boolean).sort();
+  const directBookingDates = rows.filter(row => row[1] === 'Internal' && directBookingNote.test(row[2]))
+    .map(row => sourceDate(row[0])).filter(Boolean).sort();
+  return { dates, directBookingDates, rowCount: rows.length };
 }
 
-async function readSubmissionDate(session,leadId,locationId,modal) {
-  const initial=parseSubmissionAudit(modal);
-  if(initial.rowCount<10)return initial.dates[0]??null;
-  const dates=[];
-  let html=await(await session.request('/Lead/GetSection?sectionName='+encodeURIComponent(`${leadId}|changeRecordPerPage|100`)+'&selectedLocationId='+encodeURIComponent(locationId))).text();
-  for(let page=1;page<=50;page++){
-    const result=parseSubmissionAudit(html); dates.push(...result.dates);
-    if(result.rowCount<100)return dates.sort()[0]??null;
-    html=await(await session.request('/Lead/GetSection?sectionName='+encodeURIComponent(`${leadId}|changePage|${page+1}`)+'&selectedLocationId='+encodeURIComponent(locationId))).text();
+async function readSubmissionEvidence(session, leadId, locationId, modal) {
+  const initial = parseSubmissionAudit(modal);
+  if (initial.rowCount < 10) return initial;
+  const dates = [];
+  const directBookingDates = [];
+  let html=await(await session.request('/Lead/GetSection?sectionName='+encodeURIComponent(leadId + '|changeRecordPerPage|100')+'&selectedLocationId='+encodeURIComponent(locationId))).text();
+  for (let page = 1; page <= 50; page++) {
+    const result = parseSubmissionAudit(html);
+    dates.push(...result.dates);
+    directBookingDates.push(...result.directBookingDates);
+    if (result.rowCount < 100) return { dates: dates.sort(), directBookingDates: directBookingDates.sort() };
+    html=await(await session.request('/Lead/GetSection?sectionName='+encodeURIComponent(leadId + '|changePage|' + (page + 1))+'&selectedLocationId='+encodeURIComponent(locationId))).text();
   }
   throw Error('Source contact audit pagination exceeded safe limit');
 }
@@ -168,8 +176,21 @@ async function collectPrivatePartyStudio({ credentials, target, onList, onLead, 
         const modal=await (await session.request('/Lead/ManagementModal?leadId='+source.source_lead_id)).text();
         const details=parseModal(modal,source.source_lead_id,location.label);
         const prior = known.get(source.source_lead_id);
-        const received=source.received_date??prior?.received_date??await readSubmissionDate(session,source.source_lead_id,location.value,modal);
-        row={studio_id:Number(target.studio_id),...source,...details,source_disposition:details.source_disposition??source.source_disposition??'Unknown',received_date:received,received_date_basis:source.received_date?(prior?.received_date_basis??'legacy_report'):prior?.received_date?prior.received_date_basis:received?'website_submission_audit':'unavailable',retrieved_at:new Date().toISOString()};
+        const knownDate = source.received_date ?? prior?.received_date;
+        // The St. Matthews rollout added new audit entries, including for completed events.
+        const needsAudit = !knownDate || (location.label === 'St. Matthews' && knownDate >= '2026-11-10');
+        const audit = needsAudit ? await readSubmissionEvidence(session, source.source_lead_id, location.value, modal)
+          : null;
+        const inquiryDate = audit?.dates[0];
+        const directDate = audit?.directBookingDates[0];
+        const direct = directDate && (!inquiryDate || directDate < inquiryDate);
+        const verifiedInquiry = inquiryDate && (!knownDate || inquiryDate <= knownDate);
+        const received = direct ? directDate : verifiedInquiry ? inquiryDate : knownDate ?? null;
+        const basis = direct ? 'direct_online_booking_audit' : verifiedInquiry ? 'website_submission_audit'
+          : prior?.received_date_basis ?? (source.received_date ? 'legacy_report' : 'unavailable');
+        row = { studio_id: Number(target.studio_id), ...source, ...details,
+          source_disposition: details.source_disposition ?? source.source_disposition ?? 'Unknown',
+          received_date: received, received_date_basis: basis, retrieved_at: new Date().toISOString() };
         await onLead?.(row,++completed,list.length);
       } else { completed++; if(!row.source_class_id){row={...row,event_date:null,requested_date:null};} }
       if(!row.received_date||row.received_date>=fromDate||known.has(row.source_lead_id)||row.source_disposition==='Active'&&['Inquiry','Date Requested','Date Approved','Manage Party'].includes(row.source_stage))rows.push(row);
@@ -180,3 +201,4 @@ async function collectPrivatePartyStudio({ credentials, target, onList, onLead, 
   return {target,sourceCount:rows.length,enumeratedCount:list.length,plannerCount:plannerIds.size,unknownDateCount:rows.filter(row=>!row.received_date).length,historyFrom:fromDate,slices,rows};
 }
 module.exports={minimumHeadcount,attributes,sourceDate,numeric,parseOptions,parseGrid,parseModal,parseSubmissionAudit,collectPrivatePartyStudio};
+
