@@ -204,3 +204,17 @@ describe("Inactive disposition qualification", () => {
     expect(inactiveOnly).toMatchObject({ received: 1, qualifiedReceived: 0, excludedInactive: 1, converted: 0, conversionRate: null, lossReasons: [] })
   })
 })
+
+it("counts a completed direct booking once and keeps it outside lead conversion", () => {
+  const inquiry = {
+    studio_id: 1, source_lead_id: 1, received_date: "2026-11-10",
+    source_stage: "Close Party", stage: "completed", converted: true, estimated_value: null,
+  }
+  const direct = {
+    ...inquiry, source_lead_id: 2, received_date_basis: "direct_online_booking_audit",
+    source_class_id: "123", converted: false,
+  }
+  expect(summarizePartyLeads([inquiry, direct, { ...direct, source_lead_id: 3 }]))
+    .toMatchObject({ received: 1, qualifiedReceived: 1, converted: 1, directOnlineBookings: 1 })
+})
+
