@@ -1,4 +1,5 @@
 import "server-only"
+import type * as GeoJSON from "geojson"
 
 const censusLayer = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/PUMA_TAD_TAZ_UGA_ZCTA/MapServer/1/query"
 const zipPattern = /^\d{5}$/
@@ -54,3 +55,4 @@ export async function getCensusZipBoundaries(codes: string[]): Promise<GeoJSON.F
   }
   return { type: "FeatureCollection", features }
 }
+
