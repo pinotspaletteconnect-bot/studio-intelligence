@@ -1,3 +1,4 @@
+import { summarizeEulerityMarketing } from "@/lib/eulerity-marketing-summary"
 import { assertStudioAccess } from "@/lib/auth/api"
 import { fetchAllRows } from "@/lib/supabase/pagination"
 import { resolveReportPeriod } from "@/lib/date-range"
@@ -14,7 +15,7 @@ type Ga4Row = {
 
 type MetaAdsRow = {
   studio_id: number
-  integration_date: string
+  date_start: string
   spend: number | string | null
   clicks: number | null
   impressions: number | null
@@ -184,17 +185,8 @@ export type MarketingDashboard = {
     cpc: number
     cpm: number
   }>
-  eulerityChannels: Array<{
-    key: "social" | "search" | "display" | "video" | "other"
-    name: string
-    spend: number
-    spendShare: number
-    impressions: number
-    clicks: number
-    ctr: number
-    cpc: number
-    cpm: number | null
-  }>
+  eulerityChannels: ReturnType<typeof summarizeEulerityMarketing>["channels"]
+  eulerityTotals: ReturnType<typeof summarizeEulerityMarketing>["totals"]
   eulerityDailyRoas: {
     studios: Array<{
       id: number
@@ -291,9 +283,9 @@ export async function getMarketingDashboard(
   const metaQuery = addStudioFilter(
     supabase
       .from("meta_ads_daily")
-      .select("studio_id,integration_date,spend,clicks,impressions")
-      .gte("integration_date", periodStart)
-      .lte("integration_date", periodEnd),
+      .select("studio_id,date_start,spend,clicks,impressions")
+      .gte("date_start", periodStart)
+      .lte("date_start", periodEnd),
     studioId,
     allowedStudioIds
   )
@@ -387,7 +379,7 @@ export async function getMarketingDashboard(
     { data: paidCpcBenchmarkData, error: paidCpcBenchmarkError },
   ] = await Promise.all([
     fetchAllRows(ga4Query.order("date").order("studio_id")),
-    fetchAllRows(metaQuery.order("integration_date").order("id")),
+    fetchAllRows(metaQuery.order("date_start").order("id")),
     fetchAllRows(eulerityQuery.order("report_date").order("studio_id")),
     fetchAllRows(organicQuery.order("insight_date").order("id")),
     fetchAllRows(sourceMediumQuery.order("report_date").order("studio_id").order("source").order("medium")),
@@ -465,7 +457,7 @@ export async function getMarketingDashboard(
   }
 
   for (const row of metaRows) {
-    const current = day(row.integration_date)
+    const current = day(row.date_start)
     const spend = numberValue(row.spend)
     current.metaSpend += spend
     current.spend += spend
@@ -651,75 +643,9 @@ export async function getMarketingDashboard(
         : 0,
     }))
     .sort((a, b) => b.spend - a.spend)
-  const eulerityChannelDefinitions = [
-    {
-      key: "social",
-      name: "Social",
-      spendField: "spend_social",
-      impressionsField: "impressions_social",
-      clicksField: "clicks_social",
-    },
-    {
-      key: "search",
-      name: "Search",
-      spendField: "spend_search",
-      impressionsField: "impressions_search",
-      clicksField: "clicks_search",
-    },
-    {
-      key: "display",
-      name: "Display",
-      spendField: "spend_display",
-      impressionsField: "impressions_display",
-      clicksField: "clicks_display",
-    },
-    {
-      key: "video",
-      name: "Video",
-      spendField: "spend_video",
-      impressionsField: "impressions_video",
-      clicksField: "clicks_video",
-    },
-    {
-      key: "other",
-      name: "Other",
-      spendField: "spend_other",
-      impressionsField: "impressions_other",
-      clicksField: "clicks_other",
-    },
-  ] as const
-  const eulerityChannelBase = eulerityChannelDefinitions.map((definition) => {
-    const totals = eulerityChannelRows.reduce(
-      (sum, row) => ({
-        spend: sum.spend + numberValue(row[definition.spendField]),
-        impressions:
-          sum.impressions + numberValue(row[definition.impressionsField]),
-        clicks: sum.clicks + numberValue(row[definition.clicksField]),
-      }),
-      { spend: 0, impressions: 0, clicks: 0 }
-    )
-
-    return { ...definition, ...totals }
-  })
-  const eulerityChannelSpend = eulerityChannelBase.reduce(
-    (sum, channel) => sum + channel.spend,
-    0
+  const { channels: eulerityChannels, totals: eulerityTotals } = summarizeEulerityMarketing(
+    eulerityChannelRows as unknown as Parameters<typeof summarizeEulerityMarketing>[0]
   )
-  const eulerityChannels = eulerityChannelBase.map((channel) => ({
-    key: channel.key,
-    name: channel.name,
-    spend: channel.spend,
-    spendShare: eulerityChannelSpend
-      ? (channel.spend / eulerityChannelSpend) * 100
-      : 0,
-    impressions: channel.impressions,
-    clicks: channel.clicks,
-    ctr: channel.impressions
-      ? (channel.clicks / channel.impressions) * 100
-      : 0,
-    cpc: channel.clicks ? channel.spend / channel.clicks : 0,
-    cpm: channel.impressions > 0 ? (channel.spend / channel.impressions) * 1000 : null,
-  }))
   const mntnTotals = mntnRows.reduce(
     (sum, row) => ({
       spend: sum.spend + numberValue(row.spend),
@@ -969,6 +895,7 @@ export async function getMarketingDashboard(
     ],
     metaCampaigns,
     eulerityChannels,
+    eulerityTotals,
     eulerityDailyRoas: {
       studios: eulerityDailyRoasStudios,
       points: eulerityDailyRoasPoints,
