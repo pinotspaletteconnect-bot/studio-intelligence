@@ -1,4 +1,5 @@
 import "server-only"
+import { currentPartyWindow } from "@/lib/current-party-window"
 import { assertStudioAccess } from "@/lib/auth/api"
 import { supabase } from "@/lib/supabase/server"
 import { businessDate, offsetDate, resolveReportPeriod } from "@/lib/date-range"
@@ -172,6 +173,7 @@ async function getPrivatePartyPeriod(studioId: string, start: string, end: strin
   const pipelineCovered = (studiosResult.data ?? []).length > 0 &&
     (studiosResult.data ?? []).every(studio => coveredIds.has(Number(studio.id)))
   return {
+    currentWindow: currentPartyWindow((studiosResult.data??[]) as {id:number;studio_name:string;timezone:string|null}[],pipelineRows,coverage,new Date(),selectedIds),
     pipeline: { summary: pipelineCovered ? pipeline(pipelineRows) : null,
       studios: (studiosResult.data ?? []).map(studio => ({ id: Number(studio.id), name: String(studio.studio_name),
         counts: coveredIds.has(Number(studio.id)) ? pipeline(pipelineRows.filter(row => row.studio_id === studio.id)) : null })) },

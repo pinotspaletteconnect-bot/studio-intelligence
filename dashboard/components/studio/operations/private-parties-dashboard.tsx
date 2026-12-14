@@ -1,6 +1,7 @@
 "use client"
 
 import Link from "next/link"
+import {CurrentPartyWindowCard} from './current-party-window'
 import { useRouter } from "next/navigation"
 import { Fragment, useEffect, useRef, useState } from "react"
 import { useApp } from "@/contexts/app-context"
@@ -95,6 +96,7 @@ export function PrivatePartiesDashboard() {
       </div>
     </div>
 
+    {!loading&&!error&&data?.currentWindow&&<CurrentPartyWindowCard data={data.currentWindow}/>}
     <aside className="rounded-xl border bg-card p-5 text-sm" aria-labelledby="party-calculations">
       <h2 id="party-calculations" className="mb-2 font-semibold">Which month gets the credit?</h2>
       <p>A lead received in September that books in October counts once as a September lead and adds to September's conversion rate. It is not a new October lead. If the party takes place in November, its party count and actual sales appear in November.</p>
