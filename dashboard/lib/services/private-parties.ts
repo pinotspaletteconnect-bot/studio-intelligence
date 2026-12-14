@@ -1,4 +1,5 @@
 import "server-only"
+import { getPartyBookingPace } from "@/lib/services/party-booking-pace"
 import { assertStudioAccess } from "@/lib/auth/api"
 import { supabase } from "@/lib/supabase/server"
 import { businessDate, offsetDate, resolveReportPeriod } from "@/lib/date-range"
@@ -221,7 +222,8 @@ export async function getPrivateParties(studioId: string, start: string, end: st
           ? currentLeads.conversionRate - previousLeads.conversionRate : null,
       } }
   }))
-  return { ...current, comparisons }
+  const bookingPace = await getPartyBookingPace(studioId, allowedStudioIds)
+  return { ...current, comparisons, bookingPace }
 }
 
 export type PrivatePartiesData = Awaited<ReturnType<typeof getPrivateParties>>
