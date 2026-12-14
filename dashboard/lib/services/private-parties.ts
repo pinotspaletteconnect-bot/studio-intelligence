@@ -1,4 +1,5 @@
 import "server-only"
+import { currentPartyWindow } from "@/lib/current-party-window"
 import { assertStudioAccess } from "@/lib/auth/api"
 import { supabase } from "@/lib/supabase/server"
 import { businessDate, offsetDate, resolveReportPeriod } from "@/lib/date-range"
@@ -120,7 +121,7 @@ async function getPrivatePartyPeriod(studioId: string, start: string, end: strin
       .select("studio_id,source_count,loaded_count,source_first_date,source_last_date,completed_at,transition_history_available,history_from,unknown_date_count")
       .in("studio_id", selectedIds).order("studio_id")),
     fetchAllRows(client.from("pts_private_party_leads_reporting")
-      .select("studio_id,source_lead_id,source_class_id,event_date,stage,estimated_value")
+      .select("studio_id,source_lead_id,source_class_id,event_date,stage,estimated_value,retrieved_at")
       .in("studio_id", selectedIds).in("stage", ["new", "deposit_requested", "booked"])
       .order("studio_id").order("source_lead_id")),
     fetchAllRows(client.from("pts_private_party_leads_reporting")
@@ -172,6 +173,7 @@ async function getPrivatePartyPeriod(studioId: string, start: string, end: strin
   const pipelineCovered = (studiosResult.data ?? []).length > 0 &&
     (studiosResult.data ?? []).every(studio => coveredIds.has(Number(studio.id)))
   return {
+    currentWindow: currentPartyWindow((studiosResult.data??[]) as {id:number;studio_name:string;timezone:string|null}[],pipelineRows,coverage,new Date(),selectedIds),
     pipeline: { summary: pipelineCovered ? pipeline(pipelineRows) : null,
       studios: (studiosResult.data ?? []).map(studio => ({ id: Number(studio.id), name: String(studio.studio_name),
         counts: coveredIds.has(Number(studio.id)) ? pipeline(pipelineRows.filter(row => row.studio_id === studio.id)) : null })) },
