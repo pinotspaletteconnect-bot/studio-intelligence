@@ -1,0 +1,49 @@
+name: Party pace disposable database validation
+on:
+  pull_request:
+    branches: [codex/auth-onboarding]
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/party-pace-dummy.yml'
+      - 'supabase/migrations/20261214223000_party_booking_pace_snapshots.sql'
+      - 'supabase/tests/party-booking-pace*'
+      - 'n8n/code/party-booking-pace*'
+permissions:
+  contents: read
+jobs:
+  dummy-only:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/private-party-booking-pace'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17.6
+        env:
+          POSTGRES_DB: party_pace_dummy
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: dummy-loopback-only
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      rest:
+        image: postgrest/postgrest:v13.0.7
+        env:
+          PGRST_DB_URI: postgres://postgres:dummy-loopback-only@postgres:5432/party_pace_dummy
+          PGRST_DB_SCHEMAS: public
+          PGRST_DB_ANON_ROLE: service_role
+        ports: ['3000:3000']
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGDATABASE: party_pace_dummy
+      PGPASSWORD: dummy-loopback-only
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Native schema and role assertions
+        run: psql -X -v ON_ERROR_STOP=1 -f supabase/tests/party-booking-pace-dummy.sql
+      - name: Native concurrency and HTTP RPC assertions
+        run: python3 supabase/tests/party-booking-pace-native.py
+      - name: Source-contract regression tests
+        run: node --test n8n/code/party-booking-pace.test.cjs
