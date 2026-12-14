@@ -1,3 +1,21 @@
+# Marketing report corrections prepared - December 14, 2026
+
+An isolated report-only candidate aligns Meta trends, platform cards, KPI totals
+and campaign filters on source delivery `date_start` instead of ingestion date.
+The Eulerity channel card independently displays `spend_total`, preserves missing
+or partial channel costs and derived rates as unavailable, and discloses legacy
+allocation provenance and stored-row coverage. No facts are changed or inferred.
+The service correction applies to authorized Marketing report consumers; existing
+tenant/studio access filters remain in place. No collector, workflow, schema,
+schedule, credential or production configuration change is included.
+
+Targeted service/API/render/access checks pass 28 tests; TypeScript and changed-file
+ESLint pass. Production webpack build passes with dummy build-only Supabase values.
+Default Turbopack build is blocked by the local dependency junction escaping the
+worktree root. Full lint reports six pre-existing unescaped-entity errors in the
+untouched private-party dashboard. Deployment and live post-deploy verification
+remain pending. Missing source-day warehouse slices are separate recovery work.
+
 # Private-party website funnel prepared - November 16, 2026
 
 Feature branch `agent/sasha-production-funnel` is based on verified live source

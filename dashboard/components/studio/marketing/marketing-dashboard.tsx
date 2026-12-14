@@ -1,5 +1,7 @@
 "use client"
 
+import { EulerityChannelCard } from "./eulerity-channel-card"
+
 import { useEffect, useMemo, useState, type FormEvent } from "react"
 import Link from "next/link"
 import {
@@ -232,25 +234,6 @@ export function MarketingDashboard() {
       cpm: totals.impressions
         ? (totals.spend / totals.impressions) * 1000
         : 0,
-    }
-  }, [data])
-  const eulerityChannelTotals = useMemo(() => {
-    const totals = (data?.eulerityChannels ?? []).reduce(
-      (sum, channel) => ({
-        spend: sum.spend + channel.spend,
-        impressions: sum.impressions + channel.impressions,
-        clicks: sum.clicks + channel.clicks,
-      }),
-      { spend: 0, impressions: 0, clicks: 0 }
-    )
-
-    return {
-      ...totals,
-      ctr: totals.impressions
-        ? (totals.clicks / totals.impressions) * 100
-        : 0,
-      cpc: totals.clicks ? totals.spend / totals.clicks : 0,
-      cpm: totals.impressions > 0 ? (totals.spend / totals.impressions) * 1000 : null,
     }
   }, [data])
   const strategyChangesByDate = useMemo(() => {
@@ -837,105 +820,7 @@ export function MarketingDashboard() {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader className="flex flex-row items-start justify-between gap-4">
-          <div>
-            <CardTitle>Eulerity channel performance</CardTitle>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Allocated Eulerity spend and delivery across Social, Search,
-              Display, Video, and Other.
-            </p>
-          </div>
-          <Link
-            href="/marketing/eulerity"
-            className="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-primary hover:underline"
-          >
-            View Eulerity
-            <ArrowRight className="size-4" />
-          </Link>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-sm">
-              <thead>
-                <tr className="border-b text-left text-xs text-muted-foreground">
-                  <th className="px-3 py-2 font-medium">Channel</th>
-                  <th className="px-3 py-2 text-right font-medium">Spend</th>
-                  <th className="px-3 py-2 text-right font-medium">
-                    Spend share
-                  </th>
-                  <th className="px-3 py-2 text-right font-medium">
-                    Impressions
-                  </th>
-                  <th className="px-3 py-2 text-right font-medium">Clicks</th>
-                  <th className="px-3 py-2 text-right font-medium">CTR</th>
-                  <th className="px-3 py-2 text-right font-medium">CPC</th>
-                  <th className="px-3 py-2 text-right font-medium" title="Cost per 1,000 impressions">CPM</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.eulerityChannels.map((channel) => (
-                  <tr key={channel.key} className="border-b last:border-0">
-                    <td className="px-3 py-3 font-medium">{channel.name}</td>
-                    <td className="px-3 py-3 text-right font-medium tabular-nums">
-                      {currency.format(channel.spend)}
-                    </td>
-                    <td className="px-3 py-3 text-right tabular-nums">
-                      {channel.spendShare.toFixed(1)}%
-                    </td>
-                    <td className="px-3 py-3 text-right tabular-nums">
-                      {channel.impressions.toLocaleString()}
-                    </td>
-                    <td className="px-3 py-3 text-right tabular-nums">
-                      {channel.clicks.toLocaleString()}
-                    </td>
-                    <td className="px-3 py-3 text-right tabular-nums">
-                      {channel.ctr.toFixed(2)}%
-                    </td>
-                    <td className="px-3 py-3 text-right tabular-nums">
-                      {decimalCurrency.format(channel.cpc)}
-                    </td>
-                    <td className="px-3 py-3 text-right tabular-nums">
-                      {channel.cpm === null ? "—" : decimalCurrency.format(channel.cpm)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-              <tfoot>
-                <tr className="border-t-2 bg-muted/40 font-semibold">
-                  <td className="px-3 py-3">Eulerity total</td>
-                  <td className="px-3 py-3 text-right tabular-nums">
-                    {currency.format(eulerityChannelTotals.spend)}
-                  </td>
-                  <td className="px-3 py-3 text-right tabular-nums">
-                    {eulerityChannelTotals.spend ? "100.0%" : "0.0%"}
-                  </td>
-                  <td className="px-3 py-3 text-right tabular-nums">
-                    {eulerityChannelTotals.impressions.toLocaleString()}
-                  </td>
-                  <td className="px-3 py-3 text-right tabular-nums">
-                    {eulerityChannelTotals.clicks.toLocaleString()}
-                  </td>
-                  <td className="px-3 py-3 text-right tabular-nums">
-                    {eulerityChannelTotals.ctr.toFixed(2)}%
-                  </td>
-                  <td className="px-3 py-3 text-right tabular-nums">
-                    {decimalCurrency.format(eulerityChannelTotals.cpc)}
-                  </td>
-                  <td className="px-3 py-3 text-right tabular-nums">
-                    {eulerityChannelTotals.cpm === null ? "—" : decimalCurrency.format(eulerityChannelTotals.cpm)}
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
-          </div>
-          <p className="mt-3 text-xs text-muted-foreground">
-            Channel spend is allocated from Eulerity total spend using the
-            reported channel percentages. CTR, CPC, and CPM are recalculated from the
-            selected-period totals. CPM is spend per 1,000 impressions; a dash means no impressions.
-          </p>
-        </CardContent>
-      </Card>
+      <EulerityChannelCard channels={data.eulerityChannels} totals={data.eulerityTotals} />
 
       {data.mntn.advertisers.length ? (
         <Card id="mntn-performance">

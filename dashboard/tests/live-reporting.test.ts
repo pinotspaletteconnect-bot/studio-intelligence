@@ -23,7 +23,7 @@ it.skipIf(process.env.SI_VERIFY_LIVE !== "1")("reconciles production reporting w
     expect(count.error).toBeNull()
     expect(rows.data).toHaveLength(count.count!)
     const sources = await Promise.all([
-      fetchAllRows(supabase.from("meta_ads_daily").select("spend").in("studio_id", ids).gte("integration_date", start).lte("integration_date", end).order("id")),
+      fetchAllRows(supabase.from("meta_ads_daily").select("spend").in("studio_id", ids).gte("date_start", start).lte("date_start", end).order("id")),
       fetchAllRows(supabase.from("eulerity_daily_metrics").select("spend_total").in("studio_id", ids).gte("report_date", start).lte("report_date", end).order("report_date").order("studio_id")),
       fetchAllRows(supabase.from("pts_operations_daily").select("studio_id,report_date,total_sales").in("studio_id", ids).gte("report_date", start).lte("report_date", end).order("report_date").order("studio_id")),
       fetchAllRows(supabase.from("pts_daily_operations_reporting").select("studio_id,report_date,total_sales:class_reported_net_sales").in("studio_id", ids).gte("report_date", start).lte("report_date", end).order("report_date").order("studio_id")),

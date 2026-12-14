@@ -19,6 +19,7 @@ it.skipIf(process.env.SI_VERIFY_LIVE !== "1")("reconciles Eulerity comparison wi
   expect(comparison.studios.reduce((sum, studio) => sum + (studio.total.attributedRevenue ?? 0), 0))
     .toBeCloseTo(existing.channels.find((channel) => channel.key === "eulerity")!.attributedRevenue, 2)
   for (const channel of existing.eulerityChannels) {
+    if (channel.spend === null) continue // Partial channel costs are deliberately unavailable.
     expect(comparison.studios.reduce((sum, studio) => sum + (studio.channels.find((item) => item.key === channel.key)!.spend ?? 0), 0)).toBeCloseTo(channel.spend, 2)
   }
   console.log(JSON.stringify({ startDate, endDate, studios: comparison.studios.map((studio) => ({ name: studio.name, days: studio.daysWithData, spend: studio.total.spend })) }))
