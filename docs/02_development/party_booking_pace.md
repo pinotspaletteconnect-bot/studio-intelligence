@@ -54,6 +54,19 @@ are Oct26,2026 for all four; information_schema confirms zero event_date columns
 on that observation table. Studio timezones are America/New_York for1/2/4 and
 America/Phoenix for3. No account2/HB records were queried or changed.
 
+Follow-up signed-in Manage Party verification independently selected each of the
+four locations and counted current rows with displayed Days Until Party1–30:
+STM5, SN3, GIL11, JEF4, agreeing with the warehouse counts above. Today0 and
+days31+ were excluded. Raw Manage Party rows total11/5/14/6 respectively; the
+remaining rows are outside the window. No contact details were copied. Original
+Gilbert location filter was restored. This validates visible current-stage/window
+counts, **not** class-ID deduplication of all source channels or historic census
+completeness. A Manage Party modal exposes ClassDate and View Stage History;
+following its ordinary history link did not expose an enumerable full ledger.
+The available current-stage/disposition surfaces do not establish a census of
+deleted/previously-cancelled or rescheduled records at a2025 cutoff. Individual
+surviving-party history is not evidence that all parties are represented.
+
 No reliable Dec14,2025 denominator exists in verified evidence. Earliest honest
 YoY is one calendar year after the **first actually validated prospective capture
 for all requested studios**, with comparable capture times and both snapshots
@@ -113,16 +126,82 @@ a **fresh disposable DB named party_pace_dummy only**. Run from repository with
 `psql -X -v ON_ERROR_STOP=1 -d party_pace_dummy -f supabase/tests/party-booking-pace-dummy.sql`.
 It applies the actual migration against dummy mappings and checks zero, replay,
 scope, immutable conflict, historical backdate refusal, grants/RLS and no HB row.
-Not executed in this Windows environment: no psql was found. Do not treat JS/mock
-tests as proof of actual PostgreSQL function, RLS/role, concurrent conflict,
-transaction or production n8n transport behavior. Disposable native execution,
-two-session conflict test and actual transport parity are release gates.
 
-Before production: independently review source completeness and stable double-read
-identity/state/date comparison for every studio; native migration/tenant tests;
-review migration privileges/live mapping-view parity; review the guarded existing
-n8n insertion and clock cadence; owner/coordinator clearance for migration/job/
-deployment. Smoke test no-write then one bounded capture, verify raw/view/page
-readback, zeros and expected studio denominator. No historical snapshot backfill.
+### Native CI result, December14 17:24Eastern
+
+[Run49408100962](https://github.com/pinotspaletteconnect-bot/studio-intelligence/actions/runs/49408100962)
+passed on implementation commitf991cf6533d7a9913f1920f3dd67884d915d78f9.
+Fresh PostgreSQL17.6 and PostgREST13.0.7 services used dummy data only. Actual SQL
+fixture/privilege assertions and all nine native scenarios passed:
+1. Two sessions genuinely blocked on the same uncommitted unique key, then identical
+   capture converged to one immutable row.
+2. A different digest on the blocked second session failed without overwrite.
+3. Explicit transaction rollback removed the entire capture.
+4. HTTP named JSON parameters returned an object representation; complete0 and
+   exact replay remained identical.
+5. HTTP conflicting capture failed and independent view readback stayed unchanged.
+6. Eastern/Phoenix local dates and explicit first/last window day identities survived
+   the JSON/RPC roundtrip.
+7. Duplicate party, unexpected PII field, wrong account and malicious identity failed
+   atomically without creating a row.
+8. Prior-year timestamps could not create a backdated snapshot.
+9. The dummy other-account mapping and its absent snapshot stayed unchanged.
+
+All11 adapter regression tests passed (43 focused JS/TS tests total). An earlier
+native run found invalid mapping returned500 from SELECT INTO STRICT; mapping
+validation now returns explicit22023/HTTP400, without weakening its rejection.
+Confirmed/cancelled references to the same class also now block in either order.
+
+CI scope was reviewed before push: no prior repository workflows were present.
+This workflow triggers only same-repository pull_request to codex/auth-onboarding,
+on branchcodex/private-party-booking-pace, with relevant test/source paths. Token
+permissioncontents:read; checkout does not persist credentials. No secrets,
+production endpoints, deployment actions, production environment, push trigger,
+workflow_run trigger, or scheduler. Containers stop at job end. No software was
+installed on Jeff's PC and no production DB/credential was accessed by the tests.
+The HTTP test's service_role BYPASSRLS property is modeled only inside its fresh
+dummy cluster; this is not a production role/grant change or verified live role.
+
+This proves native SQL and the proposed JSON/PostgREST core transport contract,
+**not** the deployed Supabase gateway/PostgREST version, n8n HTTP node response
+configuration, production credentials/JWT/role/RLS or a real source-capture job.
+Those remain read-only configuration checks and approved no-write/pilot gates.
+
+## Exact rollout sequence — not executed
+
+1. Review this tested candidate independently; keep PR142 draft until source and
+   transport gates are satisfied. Native dummy CI can be repeated without any
+   production connections.
+2. Obtain a complete current census across staff+online including valid classIDs,
+   explicit confirmation/current cancellation state and event date. Compare stable
+   source double-reads and controls for each exact configured studio. Separately
+   investigate whether a complete historic audit can enumerate non-surviving parties
+   and every date/status transition; otherwise2025 remains insufficient. No replay
+   of today's source creates history.
+3. Read-only compare live mapping-view definition, timezone, service-role grants/RLS,
+   intended n8n HTTP body/full-response shape and Supabase RPC gateway/version.
+   Confirm the tested named-parameter payload and object response are handled as
+   an acknowledged capture; uncertain acknowledgment means read back, not retry.
+4. Obtain separate clearance for the exact additive migration, dashboard deployment
+   and guarded existing-job modification. Do not infer that approval from this
+   validation task. No schema/function or job is currently live.
+5. Apply reviewed additive migration first under approved migration procedure;
+   verify columns, grants, view and RPC signature read-only. Deploy the dashboard
+   candidate only after its own clearance; no source bookings are edited.
+6. Prepare the branch after the existing collector's completed/reconciled per-studio
+   response, reusing secure auth/destination and original daily cadence. Guard
+   org1/account1 targets exactly1–4 before capture, assert returned studio set and
+   source coverage. Leave all other studios' existing paths untouched. No competing
+   schedule or parallel writer. Use actual bounded capture times; do not call a
+   morning read an EOD cutoff. Match local clocks within15minutes for YoY.
+7. Run the approved authenticated no-write source comparison first, then one
+   approved current studio capture with a persisted UUID/digest. Independently
+   reconcile complete JSON acknowledgement, raw/view row, sourceclass set, local
+   cutoff/window, counts and page output. Confirm no other snapshot changed.
+8. Only after that pilot passes, capture the other three through the same guarded
+   path. Verify all four and the combined denominator; prior-year missing stays
+   insufficient. Verify the next scheduled collection and record actual first
+   complete dates/times. No historical snapshot backfill or synthetic zeros.
+
 Rollback disables the new capture branch, reverts dashboard commit, and retains
 captured evidence. No source-booking edits or destructive down migration.
