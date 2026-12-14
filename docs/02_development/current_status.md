@@ -9,7 +9,7 @@ The service correction applies to authorized Marketing report consumers; existin
 tenant/studio access filters remain in place. No collector, workflow, schema,
 schedule, credential or production configuration change is included.
 
-Targeted service/API/render/access checks pass 28 tests; TypeScript and changed-file
+Targeted service/API/render/access checks pass 31 tests; TypeScript and changed-file
 ESLint pass. Production webpack build passes with dummy build-only Supabase values.
 Default Turbopack build is blocked by the local dependency junction escaping the
 worktree root. Full lint reports six pre-existing unescaped-entity errors in the
