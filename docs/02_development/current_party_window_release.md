@@ -12,7 +12,9 @@ because there is no title/type exclusion of verified booked pipeline identities.
 Conflicting dates withhold the studio count; missing dates/IDs are disclosed.
 Missing studio metadata cannot shrink the expected denominator. Missing import
 coverage is unavailable; refreshed stored0 is explicitly not a verified source0.
-Refresh older than36hours is marked stale. No current row is promoted to a full
+Refresh older than36hours withholds that studio count and the combined total,
+while retaining the last import time. An invalid configured timezone withholds
+only that studio instead of failing the existing API. No current row is promoted to a full
 source census or a historical snapshot. Prior year is Not available, with no delta.
 
 Independent signed-in source evidence from December14: Manage Party lists and
@@ -26,10 +28,21 @@ The candidate's fixture/API/card output matches those counts and displays refres
 coverage limits and unavailable prior year. No fresh live browser or dashboard
 read was performed in this release task because desktop control was stopped.
 
+Repository coverage semantics: migration20261026213000 exposes the latest completed
+run only when loaded_count=source_count and the run's currently stored lead count
+matches. private-party-import-workflow.cjs sets completed_at=now() after verified
+batch acknowledgements; the daily generator retains this completion step.
+It is import completion time, not source observation/event time or proof of an
+exhaustive confirmed-party census. Deployed view/function parity was not freshly
+read during this revision; that remains a read-only release verification item.
+Last year is unavailable because historical booking status and event dates as
+known at each cutoff were not stored; today's bookings cannot reconstruct them.
+
 Final tests cover the real authenticated page API/access rejection, real component
 rendering, expected scope, zero/missing/partial, date boundaries, Eastern/Phoenix
 midnight, Mobile Party, deduplication, invalid dates, unresolved IDs, stale/future
-refresh and conflicting aliases. TypeScript/scoped lint and production webpack
+refresh, invalid configured timezones and conflicting aliases. All24 targeted
+tests pass. TypeScript/scoped lint and production webpack
 build use existing dependencies and dummy build-only environment. Existing main
 Private Parties component has six pre-existing unescaped-entity lint errors;
 unrelated strings remain untouched. No claim of a live deployed page is made.

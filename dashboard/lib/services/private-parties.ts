@@ -121,7 +121,7 @@ async function getPrivatePartyPeriod(studioId: string, start: string, end: strin
       .select("studio_id,source_count,loaded_count,source_first_date,source_last_date,completed_at,transition_history_available,history_from,unknown_date_count")
       .in("studio_id", selectedIds).order("studio_id")),
     fetchAllRows(client.from("pts_private_party_leads_reporting")
-      .select("studio_id,source_lead_id,source_class_id,event_date,stage,estimated_value,retrieved_at")
+      .select("studio_id,source_lead_id,source_class_id,event_date,stage,estimated_value")
       .in("studio_id", selectedIds).in("stage", ["new", "deposit_requested", "booked"])
       .order("studio_id").order("source_lead_id")),
     fetchAllRows(client.from("pts_private_party_leads_reporting")

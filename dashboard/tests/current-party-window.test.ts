@@ -12,6 +12,8 @@ import {createElement} from 'react'
 import {renderToStaticMarkup} from 'react-dom/server'
 const studios=[1,2,3,4].map(id=>({id,studio_name:String(id),timezone:id===3?'America/Phoenix':'America/New_York'}))
 const now=new Date('2026-12-14T22:00:00Z'),coverage=studios.map(s=>({studio_id:s.id,completed_at:'2026-12-14T10:15:00Z'}))
+it('invalid timezone isolates one studio and suppresses the combined count',()=>{const d=currentPartyWindow(studios.map(s=>s.id===3?{...s,timezone:'Broken/Timezone'}:s),[],coverage,now);expect(d.studios[0].count).toBe(0);expect(d.studios[2].count).toBeNull();expect(d.combined).toBeNull()})
+it('stale studio and combined counts are unavailable while last import stays visible',()=>{const c=coverage.map(s=>s.studio_id===2?{...s,completed_at:'2026-12-10T10:00:00Z'}:s);const d=currentPartyWindow(studios,[],c,now);expect(d.studios[1].count).toBeNull();expect(d.combined).toBeNull();const html=renderToStaticMarkup(createElement(CurrentPartyWindowCard,{data:d}));expect(html).toContain('2026-12-10T10:00:00Z');expect(html).toContain('booking status and event dates as they were known then were not stored')})
 it('serves the real authorized page API and excludes another tenant',async()=>{
  vi.useFakeTimers();vi.setSystemTime(now)
  try{state.client=warehouse({studios,pts_private_party_history_coverage:coverage,pts_private_party_leads_reporting:[{studio_id:1,source_lead_id:10,source_class_id:'100',stage:'booked',event_date:'2026-12-15'},{studio_id:5,source_lead_id:11,source_class_id:'200',stage:'booked',event_date:'2026-12-15'}]}).client
