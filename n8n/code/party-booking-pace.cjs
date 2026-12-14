@@ -24,11 +24,16 @@ function preparePaceCapture(input, target, now = new Date()) {
   const cutoff = local(start);
   if (local(end) !== cutoff) throw Error('Capture crossed local midnight');
   const offset = n => new Date(Date.parse(cutoff+'T12:00:00Z')+n*86400000).toISOString().slice(0,10);
-  const ids = new Set(), parties = new Map();
+  const ids = new Set(), parties = new Map(), states = new Map();
   for (const row of input.rows) {
     if (!row || typeof row.source_record_id !== 'string' || !row.source_record_id || ids.has(row.source_record_id) ||
         !['confirmed','inquiry','hold','cancelled'].includes(row.state)) throw Error('Ambiguous source identity or state');
     ids.add(row.source_record_id);
+    if (row.source_class_id != null) {
+      if (typeof row.source_class_id !== 'string' || !/^[1-9][0-9]*$/.test(row.source_class_id)) throw Error('Invalid class identity');
+      if (states.has(row.source_class_id) && states.get(row.source_class_id) !== row.state) throw Error('Conflicting current party states');
+      states.set(row.source_class_id,row.state);
+    }
     if (row.state !== 'confirmed') continue;
     if (typeof row.source_class_id !== 'string' || !/^[1-9][0-9]*$/.test(row.source_class_id) || !date(row.event_date)) throw Error('Confirmed party identity/date missing');
     // Staff+online references to the same real party deduplicate only on the explicit class ID.

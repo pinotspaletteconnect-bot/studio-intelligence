@@ -42,9 +42,10 @@ returns public.pts_party_booking_pace_snapshots
 language plpgsql security definer set search_path=pg_catalog,public as $pace$
 declare v_zone text; v_date date; v_rows jsonb; v_result public.pts_party_booking_pace_snapshots;
 begin
-  select s.timezone into strict v_zone from public.studios s
+  select s.timezone into v_zone from public.studios s
     where s.id=p_studio_id and exists(select 1 from public.pts_collection_targets t
       where t.studio_id=s.id and t.account_id=p_account_id);
+  if not found then raise exception using errcode='22023', message='Account/studio mapping mismatch'; end if;
   if v_zone is null or not exists(select 1 from pg_timezone_names where name=v_zone)
     then raise exception 'Verified studio timezone required'; end if;
   if p_captured_at is null or p_completed_at is null or p_run_id is null or p_source_digest is null
