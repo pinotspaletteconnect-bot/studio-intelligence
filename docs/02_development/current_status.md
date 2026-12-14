@@ -1,3 +1,30 @@
+# Seating confirmation ordering fix prepared - December 14, 2026
+
+Live St. Matthews class 943165 (The Dapper Snowman, December 14 6:30 PM)
+has 23 Admin reservations versus 13 chart rows with 13 entered seats. Two
+complete unpaged Admin reads contained the same 23 rows and headers, but six
+row positions changed within the same orders. The collector's exact sequence
+comparison rejects this harmless display reordering at seating-after.
+Tomorrow's 943166 has six Admin reservations versus four chart rows. Gilbert
+939945 also fails at seating-after; its exact internal difference is not yet
+proven. Gilbert 939893/942897 instead have unavailable Admin class pages.
+
+Prepared on current release branch codex/auth-onboarding at 125366b. The fix
+compares complete row multisets without mutating output order or dropping
+duplicate seats. Actual changes in every source column, multiplicities,
+headers, pagination and malformed reads still fail closed. No destination
+write, seating/attendance/formula handling, schema, authentication, workflow
+or schedule change is included. Six new tests and ten existing route/session
+tests pass. An anonymized replay of the two live 23-row reads fails the old
+comparison and passes the new one. Syntax/startup-route checks pass.
+
+Not deployed. Owner approval is required before merging/deploying the shared
+collector and running protected catch-up pilots for the confirmed active
+classes. Rollback is the single collector comparison commit; preserve all
+chart contents, registered identities and source/audit history. Verify full
+pre/post protected readbacks and current Admin counts during each pilot; do
+not retire or retry unavailable class IDs without confirmed status.
+
 # Private-party website funnel prepared - November 16, 2026
 
 Feature branch `agent/sasha-production-funnel` is based on verified live source
