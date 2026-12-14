@@ -134,6 +134,22 @@ async function readOrderReservations(page, orderId, classId) {
   return result;
 }
 
+// Admin does not guarantee display order for guests within an order. Compare
+// complete row multisets, retaining duplicate seats and every cell value. Keep
+// the original source order in the returned roster; this is verification only.
+function sameSeatingSnapshot(before, after) {
+  const valid = snapshot => snapshot?.hasPaging === false &&
+    Array.isArray(snapshot.headers) && snapshot.headers.length === 9 &&
+    snapshot.headers.every(value => typeof value === 'string') &&
+    Array.isArray(snapshot.rows) && snapshot.rows.every(row =>
+      Array.isArray(row) && row.length === 9 && /^\d+$/.test(row[0]) &&
+      row.every(value => typeof value === 'string'));
+  if (!valid(before) || !valid(after) ||
+      JSON.stringify(before.headers) !== JSON.stringify(after.headers)) return false;
+  const rows = snapshot => snapshot.rows.map(row => JSON.stringify(row)).sort();
+  return JSON.stringify(rows(before)) === JSON.stringify(rows(after));
+}
+
 // Authentication/browser lifetime belong to the caller's existing account
 // resolver. This collector has no Google, n8n or warehouse writes.
 async function collectClassRoster({ page, target }) {
@@ -158,7 +174,7 @@ async function collectClassRoster({ page, target }) {
   if (JSON.stringify(before) !== JSON.stringify(after)) throw Error('Class changed during collection; retry without writing');
   stage = 'seating-after';
   const confirmation = await readSeating(page, target.classId, after.reservedCount);
-  if (JSON.stringify(seating) !== JSON.stringify(confirmation)) throw Error('Reservations changed during collection; retry without writing');
+  if (!sameSeatingSnapshot(seating, confirmation)) throw Error('Reservations changed during collection; retry without writing');
   return { classId: target.classId, studioCode: target.studioCode, complete: true, isPrivate: false,
     expectedRowCount: before.reservedCount, retrievedAt: new Date().toISOString(),
     details: before, headers: seating.headers, rows: seating.rows, reservations };
@@ -167,4 +183,4 @@ async function collectClassRoster({ page, target }) {
   }
 }
 
-module.exports = { assertClass, readClass, readSeating, readOrderReservations, collectClassRoster };
+module.exports = { assertClass, readClass, readSeating, readOrderReservations, sameSeatingSnapshot, collectClassRoster };
