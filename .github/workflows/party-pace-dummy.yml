@@ -8,6 +8,7 @@ on:
       - 'supabase/migrations/20261214223000_party_booking_pace_snapshots.sql'
       - 'supabase/tests/party-booking-pace*'
       - 'n8n/code/party-booking-pace*'
+      - 'playwright/scripts/pts/currentPartyCensus*'
 permissions:
   contents: read
 jobs:
@@ -46,4 +47,4 @@ jobs:
       - name: Native concurrency and HTTP RPC assertions
         run: python3 supabase/tests/party-booking-pace-native.py
       - name: Source-contract regression tests
-        run: node --test n8n/code/party-booking-pace.test.cjs
+        run: node --test n8n/code/party-booking-pace.test.cjs playwright/scripts/pts/currentPartyCensus.test.cjs
