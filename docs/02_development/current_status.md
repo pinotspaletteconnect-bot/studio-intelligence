@@ -1,3 +1,7 @@
+# Private-party booking pace drafted - December 14, 2026
+
+Isolated prospective snapshot/report candidate adds Next30 days already booked with explicit local cutoffs, honest insufficient history, tenant scope and immutable capture contract. No migration, job or deployment is enabled. Current org1/account1 dated pipeline has23 class IDs (STM5/SN3/GIL11/JEF4); this is not a certified historical census. Live stage history lacks event dates. Full staff/online cancellation/reschedule census and real PostgreSQL/transport tests remain release gates. See party_booking_pace.md.
+
 # Seating confirmation ordering fix prepared - December 14, 2026
 
 Live St. Matthews class 943165 (The Dapper Snowman, December 14 6:30 PM)
