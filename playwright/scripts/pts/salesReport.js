@@ -468,6 +468,42 @@ async function readSummary(page) {
         return match ? Number(match[1].replace(/,/g, "")) : 0;
     };
 
+    // PTS uses "Products" on some reports without an "Other Products" row.
+    // Never take the similarly labelled NAT breakdown or add both aliases.
+    const natIndex = rows.findIndex(row => row[0]?.startsWith("NAT Sales"));
+    const netRows = natIndex < 0 ? rows : rows.slice(0, natIndex);
+    const genericProducts = netRows.filter(row => row[0]?.startsWith("Products ("));
+    const otherProducts = netRows.filter(row => row[0]?.startsWith("Other Products ("));
+    let otherProductSales = valueFor("Other Products (");
+
+    if (genericProducts.length) {
+        if (natIndex < 0 || genericProducts.length !== 1 || otherProducts.length) {
+            throw new Error("PTS product summary labels are ambiguous");
+        }
+        const label = genericProducts[0][0];
+        if (!/^Products \(-?\$[\d,]+(?:\.\d{2})?\)$/.test(label)) {
+            throw new Error("PTS Products summary amount is invalid");
+        }
+        const requiredNet = netRows.filter(row => row[0] === "Net Sales");
+        const requiredClasses = netRows.filter(row => row[0]?.startsWith("Classes ("));
+        const alcoholRows = netRows.filter(row => row[0]?.startsWith("Alcohol ("));
+        if (requiredNet.length !== 1 || requiredClasses.length !== 1 ||
+            alcoholRows.length > 1 ||
+            !/^-?\$[\d,]+(?:\.\d{2})?$/.test(requiredNet[0].at(-1)) ||
+            !/^Classes \(-?\$[\d,]+(?:\.\d{2})?\)$/.test(requiredClasses[0][0]) ||
+            alcoholRows.some(row => !/^Alcohol \(-?\$[\d,]+(?:\.\d{2})?\)$/.test(row[0]))) {
+            throw new Error("PTS Products summary is missing valid net category inputs");
+        }
+        const productSales = numberFrom(label);
+        const cents = value => Math.round(value * 100);
+        if (!Number.isFinite(productSales) ||
+            cents(valueFor("Net Sales")) !== cents(valueFor("Classes (")) +
+                cents(valueFor("Alcohol (")) + cents(productSales)) {
+            throw new Error("PTS Products summary does not reconcile to net sales");
+        }
+        otherProductSales = productSales;
+    }
+
     return {
         gross_sales: valueFor("Gross Sales"),
         refunds: valueFor("Refunds"),
@@ -476,7 +512,7 @@ async function readSummary(page) {
         net_sales: valueFor("Net Sales"),
         class_sales: valueFor("Classes ("),
         alcohol_sales: valueFor("Alcohol ("),
-        other_product_sales: valueFor("Other Products ("),
+        other_product_sales: otherProductSales,
         taxes: valueFor("Taxes"),
         nat_sales: valueFor("NAT Sales"),
         seats_sold: textMetric(/([\d,]+)\s+Seats Sold/i),
@@ -703,6 +739,7 @@ async function parsePtsClassSalesUpload({ file, studioCode }) {
 }
 
 module.exports = {
+    readSummary,
     parsePtsClassSalesUpload,
     runPtsClassSalesReport,
     runPtsSalesReport
